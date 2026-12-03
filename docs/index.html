@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XAU/USD Sentiment Monitor</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#fff;--card:#f5f5f2;--tx:#1a1a1a;--mu:#6b6b66;--g:#0f8a4b;--r:#c62828;--b:#d9d9d2}
+@media(prefers-color-scheme:dark){:root{--bg:#161615;--card:#222221;--tx:#ececea;--mu:#9a9a94;--g:#4cc38a;--r:#ef6b6b;--b:#383836}}
+body{margin:0;padding:16px;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,sans-serif;max-width:1000px;margin-inline:auto}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px}.mu{color:var(--mu);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card{background:var(--card);border-radius:10px;padding:12px;border:1px solid var(--b)}
+.big{font-size:24px;font-weight:600}.buy{color:var(--g)}.sell{color:var(--r)}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--b);text-align:left;white-space:nowrap}
+</style></head><body>
+<h1>XAU/USD Sentiment Monitor</h1>
+<div class="mu" id="upd">Memuat…</div>
+
+<h2>Sinyal aktif (hari terakhir)</h2><div class="grid" id="active"></div>
+<h2>Akurasi</h2><div class="grid" id="stats"></div>
+<h2>Grafik</h2>
+<div class="grid"><div class="card"><canvas id="c1"></canvas></div><div class="card"><canvas id="c2"></canvas></div></div>
+<h2>Riwayat evaluasi (prediksi vs aktual)</h2>
+<div class="wrap"><table id="tbl"></table></div>
+
+<script>
+const GAS_URL = "GANTI_DENGAN_URL_EXEC_APPS_SCRIPT";
+const f = (v, d=2) => (v === "" || v == null) ? "-" : Number(v).toFixed(d);
+function card(t, v, cls="") { return `<div class="card"><div class="mu">${t}</div><div class="big ${cls}">${v}</div></div>`; }
+async function load() {
+  try {
+    const d = await (await fetch(GAS_URL)).json();
+    document.getElementById("upd").textContent = "Update: " + new Date(d.updated).toLocaleString("id-ID", {timeZone:"Asia/Jakarta"}) + " WIB";
+    const last = d.signals.length ? d.signals[d.signals.length-1].tanggal : null;
+    document.getElementById("active").innerHTML = d.signals.filter(s => s.tanggal === last).map(s => {
+      const c = s.arah === "BUY" ? "buy" : s.arah === "SELL" ? "sell" : "";
+      return `<div class="card"><div class="mu">${s.tanggal} · ${s.slot} WIB</div>
+        <div class="big ${c}">${s.arah} ${s.kekuatan !== "-" ? s.kekuatan : ""}</div>
+        <div>Skor ${f(s.skor,1)}% <span class="mu">(M ${f(s.skor_minyak,1)} / F ${f(s.skor_fed,1)})</span></div>
+        <div class="mu">Harga ${f(s.harga)}${s.sl ? ` · SL ${f(s.sl)} · TP ${f(s.tp)}` : ""}</div></div>`;
+    }).join("") || '<div class="mu">Belum ada sinyal</div>';
+    const st = d.stats;
+    document.getElementById("stats").innerHTML =
+      card("Akurasi arah", f(st.akurasi,1)+"%") + card("Sinyal dievaluasi", st.total) +
+      card("TP / SL", st.tp+" / "+st.sl) + card("Net R", f(st.net_r), st.net_r>=0?"buy":"sell");
+    const ev = d.evals;
+    document.getElementById("tbl").innerHTML = "<tr><th>Tanggal</th><th>Slot</th><th>Arah</th><th>Kekuatan</th><th>Skor</th><th>Entry</th><th>SL</th><th>TP</th><th>Aktual</th><th>Hasil</th><th>R</th><th></th></tr>" +
+      ev.slice().reverse().map(e => `<tr><td>${e.tanggal}</td><td>${e.slot}</td><td>${e.arah}</td><td>${e.kekuatan}</td><td>${f(e.skor,1)}%</td><td>${f(e.harga_entry)}</td><td>${f(e.sl)}</td><td>${f(e.tp)}</td><td>${f(e.harga_aktual)}</td><td>${e.hasil}</td><td>${f(e.pnl_r)}</td><td>${Number(e.terbaik)===1?"⭐":""}</td></tr>`).join("");
+    const tr = ev.filter(e => e.arah === "BUY" || e.arah === "SELL");
+    let cum = 0;
+    new Chart("c1", {type:"line", data:{labels:tr.map(e=>e.tanggal+" "+e.slot), datasets:[{label:"Kumulatif R", data:tr.map(e=>cum+=Number(e.pnl_r||0)), borderColor:"#c9a227", tension:.2}]}, options:{plugins:{legend:{display:true}}}});
+    const bs = st.by_slot, k = Object.keys(bs);
+    new Chart("c2", {type:"bar", data:{labels:k, datasets:[{label:"Akurasi per slot (%)", data:k.map(x=>bs[x].akurasi), backgroundColor:"#c9a227"}]}, options:{scales:{y:{min:0,max:100}}}});
+  } catch (err) { document.getElementById("upd").textContent = "Gagal memuat data: " + err; }
+}
+load();
+</script></body></html>
