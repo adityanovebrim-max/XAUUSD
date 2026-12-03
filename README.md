@@ -1,0 +1,2 @@
+# XAUUSD
+Analisa - XAUUSD
