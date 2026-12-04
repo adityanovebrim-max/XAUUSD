@@ -29,4 +29,4 @@ jobs:
           GAS_SECRET: ${{ secrets.GAS_SECRET }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python main.py ${{ github.event.inputs.mode || 'auto' }}
+        run: python main.py ${{ github.event.inputs.mode || (github.event.schedule == '30 16 * * 1-5' && 'evaluate' || 'signal') }}
