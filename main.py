@@ -204,7 +204,7 @@ def run_signal():
 
 # ---------- 4) evaluasi (23:30 WIB) ----------
 def run_evaluate():
-    today = dt.datetime.now(WIB).strftime("%Y-%m-%d")
+    today = (dt.datetime.now(WIB) - dt.timedelta(hours=3)).strftime("%Y-%m-%d")
     sigs = gas("query", sheet="Sinyal", tanggal=today).get("rows", [])
     h = fetch(GOLD, "5d", "60m")
     actual = float(h["Close"].iloc[-1])
